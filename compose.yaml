@@ -1,0 +1,92 @@
+services:
+  web:
+    build:
+      context: frontend
+      dockerfile: Dockerfile.compose
+      args:
+        PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3000}
+        PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:5000}
+    ports:
+      - "${HTTP_BIND:-127.0.0.1}:3000:8080"
+
+  server:
+    build:
+      context: server
+      dockerfile: Dockerfile.compose
+    # Keep the upstream mediasoup TCP/UDP range without publishing each port.
+    network_mode: host
+    environment:
+      FRONTEND_URL: ${PUBLIC_URL:-http://localhost:3000}
+      ACCOUNT_REDIRECT_URI: ${PUBLIC_URL:-http://localhost:3000}
+      ACCOUNT_NAME: nettumeet
+      ACCOUNT_LABEL: Nettu Meet
+      ACCOUNT_SECRET_KEY: ${ACCOUNT_SECRET_KEY:?set ACCOUNT_SECRET_KEY in .env}
+      MONGODB_CONNECTION_STRING: mongodb://nettu:${MONGO_PASSWORD:?set MONGO_PASSWORD in .env}@127.0.0.1:27017/?authSource=admin
+      MONGODB_NAME: nettu-meeting
+      NETTU_REDIS_HOST: 127.0.0.1
+      NETTU_REDIS_PORT: 6379
+      NETTU_ELASTIC_URL: http://127.0.0.1:9200
+      LISTEN_IP: ${MEDIA_BIND:-127.0.0.1}
+      ANNOUNCEMENT_IP: ${MEDIA_IP:-127.0.0.1}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+
+  mongodb:
+    image: mongo:7.0
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: nettu
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?set MONGO_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ping:1}).ok === 1 ? 0 : 1)"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+
+  redis:
+    image: redis:7.2-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:7.17.28
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - elastic-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=3s'"]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:7.17.28
+    environment:
+      ELASTICSEARCH_HOSTS: '["http://elasticsearch:9200"]'
+    ports:
+      - "127.0.0.1:5601:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+volumes:
+  mongo-data:
+  elastic-data:
