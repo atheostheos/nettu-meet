@@ -13,10 +13,18 @@ const prodApiConfig = {
   docsUrl: "https://api.meet.nettubooking.com/api/v1/docs",
 };
 
-const frontendUrl = !isDevelopment
+const sameOrigin = process.env.REACT_APP_SAME_ORIGIN === "true";
+
+const frontendUrl = sameOrigin ? window.location.origin : !isDevelopment
   ? "https://meet.nettubooking.com"
   : "http://localhost:3000";
 
-const apiConfig = !isDevelopment ? prodApiConfig : devApiConfig;
+const apiConfig = sameOrigin
+  ? {
+      baseUrl: `${frontendUrl}/api/v1`,
+      url: frontendUrl,
+      docsUrl: `${frontendUrl}/api/v1/docs`,
+    }
+  : !isDevelopment ? prodApiConfig : devApiConfig;
 
 export { apiConfig, frontendUrl };

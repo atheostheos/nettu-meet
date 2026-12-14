@@ -9,7 +9,7 @@ const pinoMultiStream = pinoms.multistream;
 
 let stream = [{stream: process.stdout}];
 
-if(elasticsearchURL !== null){
+if(elasticsearchURL){
   const streamToElastic = pinoElastic({
     index: 'nettu-meet',
     consistency: 'one',

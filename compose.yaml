@@ -1,0 +1,66 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: compose/Dockerfile
+      target: web
+    ports:
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-3000}:80"
+    depends_on:
+      server:
+        condition: service_healthy
+
+  server:
+    build:
+      context: .
+      dockerfile: compose/Dockerfile
+      target: server
+    environment:
+      FRONTEND_URL: ${PUBLIC_URL:-http://localhost:3000}
+      ACCOUNT_REDIRECT_URI: ${PUBLIC_URL:-http://localhost:3000}
+      ACCOUNT_NAME: nettumeet
+      ACCOUNT_LABEL: Nettu Meet
+      ACCOUNT_SECRET_KEY: ${ACCOUNT_SECRET_KEY:?set ACCOUNT_SECRET_KEY in .env}
+      MONGODB_CONNECTION_STRING: mongodb://nettu:${MONGO_PASSWORD:?set MONGO_PASSWORD in .env}@mongodb:27017/?authSource=admin
+      MONGODB_NAME: nettu-meeting
+      NETTU_REDIS_HOST: redis
+      LISTEN_IP: 0.0.0.0
+      RTC_MAX_PORT: 40019
+      ANNOUNCEMENT_IP: ${MEDIA_IP:-127.0.0.1}
+    ports:
+      - "${MEDIA_BIND:-127.0.0.1}:40000-40019:40000-40019/udp"
+      - "${MEDIA_BIND:-127.0.0.1}:40000-40019:40000-40019/tcp"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:5000/api/v1/docs/', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  mongodb:
+    image: mongo:7.0
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: nettu
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?set MONGO_PASSWORD in .env}
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ping:1}).ok === 1 ? 0 : 1)"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+
+  redis:
+    image: redis:7.2-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  mongo-data:

@@ -16,7 +16,7 @@ export const config = {
     mediasoup: {
         worker: {
             rtcMinPort: 40000,
-            rtcMaxPort: 49999,
+            rtcMaxPort: Number(process.env.RTC_MAX_PORT ?? 49999),
             logLevel: 'debug',
             logTags: [
                 'info',
