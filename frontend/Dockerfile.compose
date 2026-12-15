@@ -6,14 +6,14 @@ RUN npm ci
 COPY public ./public
 COPY src ./src
 COPY tsconfig.json ./
-ARG PUBLIC_URL=http://localhost:3000
+ARG NETTU_FRONTEND_URL=http://localhost:8080
 ARG PUBLIC_API_URL=http://localhost:5000
 # Replace the hosted upstream URLs in this build only.
 RUN node -e '\
     const fs = require("fs"); \
     const path = "src/config/api.tsx"; \
     const api = new URL(process.env.PUBLIC_API_URL).origin; \
-    const web = new URL(process.env.PUBLIC_URL).origin; \
+    const web = new URL(process.env.NETTU_FRONTEND_URL).origin; \
     const source = fs.readFileSync(path, "utf8"); \
     fs.writeFileSync(path, source \
       .split("https://api.meet.nettubooking.com").join(api) \
