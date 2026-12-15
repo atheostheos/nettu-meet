@@ -1,9 +1,13 @@
 FROM node:14.15.4
 
-# Install DEB dependencies and others.
+# Install the original Debian dependencies from the archived Stretch release.
 RUN \
     set -x \
-    && apt-get update \
+    && printf '%s\n' \
+        'deb http://archive.debian.org/debian stretch main' \
+        'deb http://archive.debian.org/debian-security stretch/updates main' \
+        > /etc/apt/sources.list \
+    && apt-get -o Acquire::Check-Valid-Until=false update \
     && apt-get install -y net-tools build-essential valgrind
 
 WORKDIR /app
